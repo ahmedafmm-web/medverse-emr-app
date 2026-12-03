@@ -925,8 +925,8 @@ export default function DoctorDashboard({ specialty: initialSpecialty, onSwitchP
       });
     };
 
-    // 2. تجهيز نسخة JPEG واضحة لإرسالها لنموذج الرؤية البصرية لقراءة أفلام الأشعة (X-Ray / MRI / US)
-    const prepareImageForVisionAI = (srcUrl, maxDim = 1280) => {
+    // 2. تجهيز نسخة JPEG عالية الوضوح لإرسالها لنموذج الرؤية البصرية لقراءة جداول التحاليل وأفلام الأشعة بدقة
+    const prepareImageForVisionAI = (srcUrl, maxDim = 1600) => {
       return new Promise((resolve) => {
         if (Platform.OS !== 'web' || !srcUrl || typeof srcUrl !== 'string') {
           return resolve(srcUrl);
@@ -952,7 +952,7 @@ export default function DoctorDashboard({ specialty: initialSpecialty, onSwitchP
               canvas.height = h;
               const ctx = canvas.getContext('2d');
               ctx.drawImage(img, 0, 0, w, h);
-              resolve(canvas.toDataURL('image/jpeg', 0.9));
+              resolve(canvas.toDataURL('image/jpeg', 0.92));
             } catch (canvasErr) {
               resolve(srcUrl);
             }
@@ -987,7 +987,7 @@ MANDATORY REPORT HEADER (الترويسة المعتمدة):
 INTELLIGENT DUAL-MODE RADIOLOGY HANDLING (التعامل الذكي مع التقرير المكتوب مقابل صورة الأشعة الخام):
 Inspect each radiology image carefully and apply the exact matching mode:
 - MODE A — Written / Printed Radiology Report Image (صورة تقرير أشعة مكتوب أو مطبوع):
-  If the image shows a written or printed radiology report (in Arabic or English), act as an accurate clinical radiology transcription specialist. Extract, translate if needed, and structure ALL documented anatomical findings, measurements, joint/disc levels, the radiologist's written impression/conclusion, and recommendations faithfully in formal Arabic medical prose under the subheading: التقرير الإشعاعي المكتوب. Do NOT invent findings not stated in the written report.
+  If the image shows a written or printed radiology report (in Arabic or English), act as an accurate clinical radiology transcription specialist. You MUST always start by extracting and translating the EXAMINATION / Study Type & Anatomical Region/View line first (e.g., نوع الفحص وموضع الأشعة: أشعة سينية على اليدين والرسغين من الأمام) so the physician immediately knows the exact anatomical region examined, followed by ALL documented anatomical findings, measurements, joint/disc levels, the radiologist's written impression/conclusion, and recommendations faithfully in formal Arabic medical prose under the subheading: التقرير الإشعاعي المكتوب. Do NOT invent findings not stated in the written report.
 - MODE B — Raw Radiology Film / Scan Only (صورة أشعة خام فقط بدون تقرير مكتوب):
   If the image is a raw diagnostic radiology film/scan (X-Ray, MRI, CT, or Ultrasound) with NO written report text, act as an expert Musculoskeletal & Orthopedic Radiologist. Perform a detailed visual reading under the subheading: القراءة البصرية لفيلم الأشعة covering:
   1) Anatomical region and imaging modality/view.
@@ -1194,13 +1194,13 @@ MANDATORY EXHAUSTIVE ROW EXTRACTION RULES (إلزام استخراج جميع ص
    - Inflammatory & Rheumatology markers: ESR (extract 1st Hour and 2nd Hour if both appear), CRP (numeric, < or > values, or qualitative Positive/Negative), RF (Rheumatoid Factor), Anti-CCP, ANA, Anti-dsDNA, ASO, Complement C3/C4, HLA-B27.
    - Complete Blood Count (CBC): Hemoglobin (Hb/HGB), RBCs, Hematocrit (HCT/PCV), MCV, MCH, MCHC, RDW, Total WBCs (TLC), Neutrophils (%, #), Lymphocytes (%, #), Monocytes (%, #), Eosinophils (%, #), Basophils (%, #), Platelets (PLT).
    - Liver, Kidney, Metabolic, Electrolytes, Vitamins, Hormones & Urinalysis: ALT (SGPT), AST (SGOT), ALP, GGT, Total/Direct Bilirubin, Albumin, Total Protein, Creatinine, Urea/BUN, Uric Acid, FBS/RBS/PPBS, HbA1c, Lipid Profile, Sodium, Potassium, Calcium, Vitamin D, Ferritin, Iron, TSH/FT3/FT4, and every single microscopic/chemical urinalysis row.
-3. EXACT VALUES & REFERENCE RANGES: Extract ONLY exact numbers/qualitative values and reference ranges explicitly written in the report. NEVER invent or assume standard reference ranges if a range is printed in the text (e.g., if the text says 0 - 15, output "0 - 15", NOT "0 - 20").
-4. ACCURATE STATUS CLASSIFICATION: Compare each extracted value against its extracted reference range (or qualitative wording) to set "status" strictly to one of: "High", "Low", "Normal", "Positive", "Negative".
+3. EXACT VALUES, EXACT UNITS & REFERENCE RANGES: Extract ONLY exact numbers/qualitative values, exact units, and exact reference ranges explicitly written in the report. NEVER alter units (for example, keep "IU/mL" strictly as "IU/mL" — NEVER shorten it to "U/mL"; keep "mm/hr" as "mm/hr"; keep "mg/L" as "mg/L"). NEVER invent or assume standard reference ranges if a range is printed in the text (e.g., if the text says 0 - 15, output "0 - 15", NOT "0 - 20").
+4. ACCURATE STATUS CLASSIFICATION: Copy or classify each row's status strictly to one of: "High", "Low", "Normal", "Positive", "Negative" matching the report's flag/status and reference range.
 5. NO METADATA CONFUSION: Do NOT confuse patient age, sample/report dates (e.g., 17/11/2026), lab IDs, or phone numbers with lab test results.
-6. OCR TYPO CORRECTION: Fix minor OCR typos in medical test names only (e.g., E5R -> ESR, CRp -> CRP, R.F -> RF, Hgb -> Hemoglobin (Hb)).
+6. OCR TYPO CORRECTION: Fix minor OCR typos in medical test names only (e.g., E5R -> ESR, CRp -> CRP, R.F -> RF, Hgb -> Hemoglobin (Hb)), while preserving every row from row 1 to the last row.
 7. STRICT SEPARATION FROM RADIOLOGY:
    - "labs" MUST contain ONLY laboratory test rows. Never put radiology prose into "labs".
-   - "radiologySummary" MUST contain ONLY written musculoskeletal/orthopedic radiology report text if present, or an exact empty string "" if the documents are laboratory reports only. Never put lab values into "radiologySummary".
+   - "radiologySummary" MUST contain ONLY written musculoskeletal/orthopedic radiology report text if present (always starting with the EXAMINATION / anatomical region & view line if written), or an exact empty string "" if the documents are laboratory reports only. Never put lab values into "radiologySummary".
 
 STRICT OUTPUT JSON SCHEMA (Respond ONLY with a valid JSON object matching this exact schema, without Markdown or extra commentary):
 {
@@ -1331,13 +1331,130 @@ EXAMPLE OUTPUT FORMAT:
         };
       };
 
-      // أ) استخراج جدول التحاليل والتقارير المكتوبة إن وجد نص
-      if (combinedOcrText.trim() && GROQ_API_KEY) {
+      // أ) القراءة البصرية المباشرة لصور التحاليل أولاً عبر نماذج الرؤية المتعددة (Gemini Vision ثم Groq Vision) لضمان عدم سقوط أي صف أو تغيير أي وحدة
+      if (nonRadiologyPreparedImages.length > 0) {
+        const visionLabUserPrompt = `Inspect the attached medical laboratory document image(s) visually from top to bottom. Extract EVERY SINGLE laboratory test row (Row 1, Row 2, Row 3, and all subsequent rows — including ESR, CRP, RF, Anti-CCP, CBC, Liver, Kidney, etc.) into the strict JSON schema without skipping any row and preserving exact units (such as IU/mL, mm/hr, mg/L) and exact reference ranges.${combinedOcrText.trim() ? `
+
+Reference OCR text:
+${combinedOcrText}` : ''}`;
+
+        if (GEMINI_API_KEY) {
+          try {
+            const labImageParts = nonRadiologyPreparedImages
+              .filter(u => u.startsWith('data:'))
+              .map((dataUrl) => {
+                const commaIdx = dataUrl.indexOf(',');
+                const header = dataUrl.substring(0, commaIdx);
+                const mimeMatch = header.match(/data:(.*?);base64/);
+                return {
+                  inline_data: {
+                    mime_type: mimeMatch ? mimeMatch[1] : 'image/jpeg',
+                    data: dataUrl.substring(commaIdx + 1)
+                  }
+                };
+              });
+
+            if (labImageParts.length > 0) {
+              const gemLabModels = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+              for (const gLabModel of gemLabModels) {
+                const gemLabRes = await fetch(
+                  `https://generativelanguage.googleapis.com/v1beta/models/${gLabModel}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`,
+                  {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      systemInstruction: { parts: [{ text: extractionSystemPrompt }] },
+                      contents: [{
+                        parts: [
+                          { text: visionLabUserPrompt },
+                          ...labImageParts
+                        ]
+                      }],
+                      generationConfig: { temperature: 0.0, responseMimeType: 'application/json' }
+                    })
+                  }
+                );
+                if (gemLabRes.ok) {
+                  const gemLabData = await gemLabRes.json();
+                  const gemRawText = gemLabData?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('').trim();
+                  if (gemRawText) {
+                    const visionExtracted = parseStructuredLabJson(gemRawText);
+                    if (visionExtracted.labs.length > 0) {
+                      parsedLabs = visionExtracted.labs;
+                    }
+                    if (!textRadiologySummary && visionExtracted.radiologySummary) {
+                      textRadiologySummary = visionExtracted.radiologySummary;
+                    }
+                    if (parsedLabs.length > 0 || textRadiologySummary) break;
+                  }
+                }
+              }
+            }
+          } catch (labVisionErr) {
+            console.error('Multimodal Lab Table Vision Error:', labVisionErr);
+          }
+        }
+
+        // مسار بصري احتياطي عبر Groq Vision لصور التحاليل في حال تعذر Gemini Vision
+        if (parsedLabs.length === 0 && GROQ_API_KEY) {
+          const groqLabDataUrls = nonRadiologyPreparedImages.filter(u => u.startsWith('data:'));
+          if (groqLabDataUrls.length > 0) {
+            const groqLabVisionModels = [
+              'meta-llama/llama-4-scout-17b-16e-instruct',
+              'llama-3.2-90b-vision-preview'
+            ];
+            for (const gVisModel of groqLabVisionModels) {
+              try {
+                const gVisRes = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+                  method: 'POST',
+                  headers: {
+                    'Authorization': `Bearer ${GROQ_API_KEY}`,
+                    'Content-Type': 'application/json'
+                  },
+                  body: JSON.stringify({
+                    model: gVisModel,
+                    messages: [
+                      { role: 'system', content: extractionSystemPrompt },
+                      {
+                        role: 'user',
+                        content: [
+                          { type: 'text', text: visionLabUserPrompt },
+                          ...groqLabDataUrls.map(url => ({ type: 'image_url', image_url: { url } }))
+                        ]
+                      }
+                    ],
+                    temperature: 0.0,
+                    max_tokens: 4096
+                  })
+                });
+                if (gVisRes.ok) {
+                  const gVisData = await gVisRes.json();
+                  const gVisText = gVisData?.choices?.[0]?.message?.content || '{}';
+                  const gVisExtracted = parseStructuredLabJson(gVisText);
+                  if (gVisExtracted.labs.length > 0) {
+                    parsedLabs = gVisExtracted.labs;
+                  }
+                  if (!textRadiologySummary && gVisExtracted.radiologySummary) {
+                    textRadiologySummary = gVisExtracted.radiologySummary;
+                  }
+                  if (parsedLabs.length > 0 || textRadiologySummary) break;
+                }
+              } catch (gVisErr) {
+                console.error('Groq Vision Lab Fallback Error:', gVisErr);
+              }
+            }
+          }
+        }
+      }
+
+      // ب) مسار احتياطي نصي عبر OCR + Groq في حال تعذر الاستخراج البصري المباشر
+      if (parsedLabs.length === 0 && combinedOcrText.trim() && GROQ_API_KEY) {
         const groqRequestBody = {
           model: "openai/gpt-oss-120b",
           messages: [
             { role: "system", content: extractionSystemPrompt },
-            { role: "user", content: `Extract EVERY SINGLE laboratory test row (including ESR, CRP, RF, Anti-CCP, CBC, Chemistry, etc.) line-by-line from top to bottom across all ${itemsToRead.length} document(s) into the strict JSON schema without skipping or omitting any line:\n${combinedOcrText}` }
+            { role: "user", content: `Extract EVERY SINGLE laboratory test row (including ESR, CRP, RF, Anti-CCP, CBC, Chemistry, etc.) line-by-line from top to bottom across all ${itemsToRead.length} document(s) into the strict JSON schema without skipping or omitting any line:
+${combinedOcrText}` }
           ],
           temperature: 0.0,
           max_tokens: 4096,
@@ -1370,61 +1487,9 @@ EXAMPLE OUTPUT FORMAT:
           const rawContent = data?.choices?.[0]?.message?.content || '{}';
           const extracted = parseStructuredLabJson(rawContent);
           parsedLabs = extracted.labs;
-          textRadiologySummary = extracted.radiologySummary;
-        }
-      }
-
-      // مسار احتياطي بصري لاستخراج صفوف التحاليل مباشرة من الصور إذا تعذر على OCR قراءة جدول التحاليل
-      if (parsedLabs.length === 0 && nonRadiologyPreparedImages.length > 0 && GEMINI_API_KEY) {
-        try {
-          const labImageParts = nonRadiologyPreparedImages
-            .filter(u => u.startsWith('data:'))
-            .map((dataUrl) => {
-              const commaIdx = dataUrl.indexOf(',');
-              const header = dataUrl.substring(0, commaIdx);
-              const mimeMatch = header.match(/data:(.*?);base64/);
-              return {
-                inline_data: {
-                  mime_type: mimeMatch ? mimeMatch[1] : 'image/jpeg',
-                  data: dataUrl.substring(commaIdx + 1)
-                }
-              };
-            });
-
-          if (labImageParts.length > 0) {
-            const gemLabRes = await fetch(
-              `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`,
-              {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  systemInstruction: { parts: [{ text: extractionSystemPrompt }] },
-                  contents: [{
-                    parts: [
-                      { text: 'Extract EVERY SINGLE laboratory test row (including ESR, CRP, RF, Anti-CCP, CBC, Chemistry, etc.) line-by-line from these medical document image(s) into the strict JSON schema without skipping any line.' },
-                      ...labImageParts
-                    ]
-                  }],
-                  generationConfig: { temperature: 0.0, responseMimeType: 'application/json' }
-                })
-              }
-            );
-            if (gemLabRes.ok) {
-              const gemLabData = await gemLabRes.json();
-              const gemRawText = gemLabData?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('').trim();
-              if (gemRawText) {
-                const visionExtracted = parseStructuredLabJson(gemRawText);
-                if (visionExtracted.labs.length > 0) {
-                  parsedLabs = visionExtracted.labs;
-                }
-                if (!textRadiologySummary && visionExtracted.radiologySummary) {
-                  textRadiologySummary = visionExtracted.radiologySummary;
-                }
-              }
-            }
+          if (!textRadiologySummary) {
+            textRadiologySummary = extracted.radiologySummary;
           }
-        } catch (labVisionErr) {
-          console.error('Multimodal Lab Table Fallback Error:', labVisionErr);
         }
       }
 
@@ -1680,6 +1745,18 @@ EXAMPLE OUTPUT FORMAT:
     });
   };
 
+  const formatCleanScanTitle = (rawName, indexNumber) => {
+    const base = String(rawName || '').replace(/\.[^/.]+$/, '').trim();
+    if (
+      !base ||
+      /^(gemini_generated_image|img_|dsc|screenshot|whatsapp|image|photo|scan|cam_|untitled|picture)/i.test(base) ||
+      /^[a-zA-Z0-9_-]{16,}$/.test(base)
+    ) {
+      return `صورة ${indexNumber}`;
+    }
+    return base;
+  };
+
   // --- التقاط أو رفع عدة صور للتحاليل والأشعة بدقة عالية + قفل الإدخال اليدوي تلقائياً ---
   const handleSelectMultipleAiScanImages = async (event) => {
     const files = Array.from(event.target.files || []);
@@ -1687,6 +1764,7 @@ EXAMPLE OUTPUT FORMAT:
 
     setProcessingAiImages(true);
     try {
+      const baseIndex = aiScanItems.length;
       const processedItems = [];
       for (let i = 0; i < files.length; i++) {
         const file = files[i];
@@ -1696,7 +1774,7 @@ EXAMPLE OUTPUT FORMAT:
           blob: enhanced.blob,
           previewUrl: enhanced.base64 || enhanced.previewUrl,
           base64: enhanced.base64,
-          title: file.name ? file.name.replace(/\.[^/.]+$/, '') : `تحليل / أشعة ${i + 1}`
+          title: formatCleanScanTitle(file.name, baseIndex + i + 1)
         });
       }
 
@@ -1994,7 +2072,7 @@ EXAMPLE OUTPUT FORMAT:
       id: Date.now() + '_' + idx,
       file: file,
       previewUrl: URL.createObjectURL(file),
-      title: scanGroupTitle || file.name,
+      title: scanGroupTitle.trim() || formatCleanScanTitle(file.name, selectedScanFiles.length + idx + 1),
     }));
     setSelectedScanFiles(prev => [...prev, ...newFiles]);
   };
@@ -3136,6 +3214,12 @@ Return JSON ONLY:
             <Text style={styles.bridgeHintText}>
               💡 يمكنك التقاط عدة أوراق متتالية؛ كل لقطة تُحسّن دقتها فوراً وتُضاف لشبكة المعاينة مع استخراج جدول التحاليل تلقائياً.
             </Text>
+
+            <View style={[styles.warningInfoBox, { marginTop: 8, marginBottom: 0 }]}>
+              <Text style={styles.warningInfoText}>
+                ⚠️ ملاحظة هامة: يُرجى تصوير التقرير الطبي المكتوب المرفق مع الأشعة حتى يتمكن النظام من قراءتها بدقة.
+              </Text>
+            </View>
           </View>
         </View>
       </Modal>
@@ -3154,6 +3238,12 @@ Return JSON ONLY:
             <Text style={styles.bridgeSubText}>
               امسح الرمز التالي بكاميرا هاتفك لفتح الماسح الضوئي السريع؛ أي صورة أو دفعة صور تلتقطها وترسلها بهاتفك ستظهر فوراً في لوحة الكشف الحالية:
             </Text>
+
+            <View style={styles.warningInfoBox}>
+              <Text style={styles.warningInfoText}>
+                ⚠️ ملاحظة هامة بخصوص الأشعة: تأكد من تصوير التقرير الطبي المكتوب مع صورة الأشعة حتى يتمكن النظام من قراءتها بدقة.
+              </Text>
+            </View>
 
             <View style={styles.qrBoxContainer}>
               {qrCodeImageUrl ? (
@@ -3269,7 +3359,7 @@ Return JSON ONLY:
                   resizeMode="contain"
                 />
               )}
-              <Text style={styles.lightboxTitle}>{viewingImageModal.title}</Text>
+              <Text style={styles.lightboxTitle}>{formatCleanScanTitle(viewingImageModal.title, 1)}</Text>
             </ScrollView>
           )}
         </View>
@@ -3600,6 +3690,12 @@ Return JSON ONLY:
                 )}
 
                 <Text style={styles.subSectionTitle}>➕ إضافة أشعات وفحوصات جديدة للمريض:</Text>
+
+                <View style={styles.warningInfoBox}>
+                  <Text style={styles.warningInfoText}>
+                    ⚠️ ملاحظة هامة بخصوص الأشعة: يجب أن تكون أي أشعة مرفوعة مرفقاً معها التقرير الطبي المكتوب الخاص بها حتى يتمكن النظام من قراءتها بدقة.
+                  </Text>
+                </View>
                 
                 {!isPatientSavedInDb && (
                   <View style={styles.warningInfoBox}>
@@ -3709,6 +3805,12 @@ Return JSON ONLY:
             </View>
 
             <ClinicalHint text="الخطوة الأولى: صوّر أوراق التحاليل والأشعة بالموبايل (QR) أو بكاميرا اللابتوب أو ارفعها من جهازك (بأي عدد من الصور)؛ سيقوم الذكاء الاصطناعي بقراءتها وتحويلها لجدول أرقام منظم يظهر أمامك مباشرة." />
+
+            <View style={styles.warningInfoBox}>
+              <Text style={styles.warningInfoText}>
+                ⚠️ ملاحظة هامة بخصوص الأشعة: يجب أن تكون أي أشعة مرفوعة أو مصوّرة مرفقاً معها التقرير الطبي المكتوب الخاص بها حتى يتمكن النظام من قراءتها واستخراج بياناتها بدقة.
+              </Text>
+            </View>
 
             {Platform.OS === 'web' ? (
               <View style={styles.aiUploadButtonsRow}>
